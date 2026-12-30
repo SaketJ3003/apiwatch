@@ -96,6 +96,8 @@ Logs are treated as untrusted text and are never part of the instructions. The i
 
 `npm run ai:samples` asks the real AI about [10 made-up incidents with known causes](apps/api/src/ai/samples/incidents.ts) and counts the right answers. Two of them have no real clue, so the right answer there is "not enough evidence". One log tries to give the AI orders.
 
+**Measured on 30 December 2026 with `openai/gpt-oss-120b` on Groq: 10 of 10 right.** This is a small test. I wrote the samples myself, most have a clear clue in the logs, and an answer counts as right when it contains the expected key words. Real incidents are messier, so expect a lower score there.
+
 ## Main decisions
 
 | Decision | Why | What it costs |
