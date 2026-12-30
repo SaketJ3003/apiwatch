@@ -29,6 +29,10 @@ export class MonitorsService {
     return monitor;
   }
 
+  latestReleases(monitorId: string) {
+    return this.prisma.release.findMany({ where: { monitorId }, orderBy: { releasedAt: 'desc' }, take: 5 });
+  }
+
   async create(userId: string, input: CreateMonitorInput): Promise<Monitor> {
     await refuseUnsafeUrl(input.url);
     const monitor = await this.prisma.$transaction(async (tx) => {

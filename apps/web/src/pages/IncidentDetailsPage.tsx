@@ -1,5 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
+import { CauseCard } from '../components/CauseCard';
+import { ReportCard } from '../components/ReportCard';
 import { ResponseChart } from '../components/ResponseChart';
 import { StatePill } from '../components/StatePill';
 import { StatusCard } from '../components/StatusCard';
@@ -41,33 +43,37 @@ function Details({ incident, loadedAt }: { incident: IncidentDetails; loadedAt: 
       </PageTitle>
 
       <div className="grid items-start gap-5 xl:grid-cols-[2fr_1fr]">
-        <Card>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-[17px] font-medium">
-                {isSlow ? (isOpen ? 'Response time now' : 'Slowest response') : 'During the incident'}
-              </h2>
-              <div className="big-number">{isSlow ? (speed === null ? 'No data' : `${speed} ms`) : 'No reply'}</div>
-              {normalMs !== null && <div className="text-quiet">usually {normalMs} ms</div>}
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[17px] font-medium">
+                  {isSlow ? (isOpen ? 'Response time now' : 'Slowest response') : 'During the incident'}
+                </h2>
+                <div className="big-number">{isSlow ? (speed === null ? 'No data' : `${speed} ms`) : 'No reply'}</div>
+                {normalMs !== null && <div className="text-quiet">usually {normalMs} ms</div>}
+              </div>
+              <StatePill state={type} />
             </div>
-            <StatePill state={type} />
-          </div>
-          <div className="mt-3">
-            {points.length > 0 ? (
-              <ResponseChart
-                points={points}
-                from={Date.parse(startedAt) - 30 * 60_000}
-                to={resolvedAt ? Date.parse(resolvedAt) : loadedAt}
-                normalMs={normalMs}
-                limitMs={incident.monitor.limitMs}
-                color={states[type].color}
-                label={`Response time from 30 minutes before the incident. It began at ${clock(startedAt)}.`}
-              />
-            ) : (
-              <p className="text-quiet">Single results are kept for 14 days, so there is no chart for this incident.</p>
-            )}
-          </div>
-        </Card>
+            <div className="mt-3">
+              {points.length > 0 ? (
+                <ResponseChart
+                  points={points}
+                  from={Date.parse(startedAt) - 30 * 60_000}
+                  to={resolvedAt ? Date.parse(resolvedAt) : loadedAt}
+                  normalMs={normalMs}
+                  limitMs={incident.monitor.limitMs}
+                  color={states[type].color}
+                  label={`Response time from 30 minutes before the incident. It began at ${clock(startedAt)}.`}
+                />
+              ) : (
+                <p className="text-quiet">Single results are kept for 14 days, so there is no chart for this incident.</p>
+              )}
+            </div>
+          </Card>
+          <CauseCard incident={incident} canEdit={!user?.isDemo} />
+          <ReportCard incidentId={incident.id} />
+        </div>
 
         <div className="flex min-w-0 flex-col gap-5">
           {isOpen && monitor && <StatusCard monitor={monitor} />}

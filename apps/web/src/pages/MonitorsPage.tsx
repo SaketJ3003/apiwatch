@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AiCard } from '../components/AiCard';
 import { DemoControls } from '../components/DemoControls';
 import { HealthRing } from '../components/HealthRing';
 import { MonitorChartCard } from '../components/MonitorChartCard';
@@ -6,6 +7,7 @@ import { MonitorList } from '../components/MonitorList';
 import { StatusCard } from '../components/StatusCard';
 import { ButtonLink, Card, LoadError, Loading, PageTitle } from '../components/ui';
 import { since } from '../lib/format';
+import { useIncidents } from '../lib/incidents';
 import { type Monitor, useMonitors } from '../lib/monitors';
 import { headline, mostUrgent } from '../lib/states';
 import { useUser } from '../lib/user';
@@ -14,6 +16,7 @@ import { useUser } from '../lib/user';
 export function MonitorsPage() {
   const { data: user } = useUser();
   const { data: monitors, error, refetch } = useMonitors();
+  const { data: openIncidents } = useIncidents('status=open');
   const [chosenId, setChosenId] = useState<string | null>(null);
 
   if (!monitors) {
@@ -24,6 +27,9 @@ export function MonitorsPage() {
   // Until someone picks a monitor, show the one that needs attention most.
   const selected = monitors.find((monitor) => monitor.id === chosenId) ?? mostUrgent(monitors);
   if (!selected) return <NoMonitors />;
+
+  const explained = openIncidents?.find(({ monitorId, suggestions }) => monitorId === selected.id && suggestions[0]?.cause);
+  const cause = explained?.suggestions[0]?.cause;
 
   return (
     <>
@@ -37,9 +43,10 @@ export function MonitorsPage() {
           <HealthRing monitors={monitors} />
         </div>
       </div>
-      <div className={`grid gap-5 ${user?.isDemo ? 'xl:grid-cols-[2fr_1fr]' : ''}`}>
+      <div className={`grid gap-5 ${user?.isDemo || cause ? 'xl:grid-cols-[2fr_1fr]' : ''}`}>
         <MonitorList monitors={monitors} selectedId={selected.id} onSelect={setChosenId} />
         {user?.isDemo && <DemoControls />}
+        {explained && cause && <AiCard incidentId={explained.id} cause={cause} />}
       </div>
     </>
   );

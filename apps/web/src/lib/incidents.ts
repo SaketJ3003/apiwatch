@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Suggestion } from './ai';
 import { api } from './api';
 import { duration } from './format';
 import { type ChartPoint, LIVE, type Monitor } from './monitors';
@@ -14,9 +15,13 @@ export type Incident = {
   normalMs: number | null;
   peakMs: number | null;
   monitor: { name: string };
+  /** The newest AI suggestion that names a cause, if there is one. */
+  suggestions: { cause: string | null }[];
 };
 
-export type IncidentDetails = Incident & {
+export type IncidentDetails = Omit<Incident, 'suggestions'> & {
+  suggestions: Suggestion[];
+  isAiAvailable: boolean;
   monitor: Pick<Monitor, 'name' | 'state' | 'isPaused' | 'limitMs'>;
   events: { id: string; kind: string; message: string; happenedAt: string }[];
   related: { id: string; type: IncidentType }[];
@@ -41,7 +46,7 @@ export function useAddNote(id: string) {
   });
 }
 
-export function lasted({ startedAt, resolvedAt }: Incident, now = Date.now()): string {
+export function lasted({ startedAt, resolvedAt }: Pick<Incident, 'startedAt' | 'resolvedAt'>, now = Date.now()): string {
   return duration((resolvedAt ? Date.parse(resolvedAt) : now) - Date.parse(startedAt));
 }
 

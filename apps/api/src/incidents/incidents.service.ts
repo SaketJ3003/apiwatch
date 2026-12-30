@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { config } from '../config.js';
 import { notFound } from '../common/app-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { StatsService } from '../stats/stats.service.js';
@@ -23,7 +24,10 @@ export class IncidentsService {
         type,
         resolvedAt: status === 'open' ? null : status === 'resolved' ? { not: null } : undefined,
       },
-      include: { monitor: { select: { name: true } } },
+      include: {
+        monitor: { select: { name: true } },
+        suggestions: { where: { cause: { not: null } }, orderBy: { createdAt: 'desc' }, take: 1, select: { cause: true } },
+      },
       orderBy: { startedAt: 'desc' },
       take: LIST_SIZE,
     });
@@ -35,6 +39,7 @@ export class IncidentsService {
       include: {
         monitor: { select: { name: true, state: true, isPaused: true, limitMs: true } },
         events: { orderBy: [{ happenedAt: 'asc' }, { id: 'asc' }] },
+        suggestions: { orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
     if (!incident) throw notFound('Incident');
@@ -60,7 +65,7 @@ export class IncidentsService {
       // Half an hour of calm before the trouble makes the change easy to see.
       this.stats.chartBetween(monitorId, new Date(startedAt.getTime() - HALF_HOUR), end),
     ]);
-    return { ...incident, related, latestMs: latest?.responseMs ?? null, points };
+    return { ...incident, related, latestMs: latest?.responseMs ?? null, points, isAiAvailable: Boolean(config.GROQ_API_KEY) };
   }
 
   async addNote(userId: string, id: string, message: string) {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AiModule } from './ai/ai.module.js';
 import { AlertsController } from './alerts/alerts.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -16,7 +17,7 @@ import { StatsModule } from './stats/stats.module.js';
 import { PublicStatusController, StatusPageController } from './status-page/status-page.controller.js';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, QueueModule, AuthModule, MonitorsModule, IncidentsModule, StatsModule],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, QueueModule, AuthModule, MonitorsModule, IncidentsModule, StatsModule, AiModule],
   controllers: [HealthController, AlertsController, DemoController, StatusPageController, PublicStatusController],
   // Guards run in this order before every route: rate limit, origin, login.
   providers: [

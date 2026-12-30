@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Release } from './ai';
 import { api } from './api';
 import type { CheckError } from './checks';
 
@@ -33,6 +34,8 @@ export type Monitor = MonitorInput & {
   forecastMinutes: number | null;
 };
 
+export type MonitorDetails = Monitor & { releases: Release[] };
+
 export type ChartPoint = { time: string; medianMs: number | null; total: number; failed: number };
 export type Range = '1h' | '24h' | '7d' | '30d';
 export type Uptime = Record<'last24h' | 'last7d' | 'last30d' | 'last90d', number | null>;
@@ -45,7 +48,7 @@ export function useMonitors() {
 }
 
 export function useMonitor(id: string) {
-  return useQuery({ queryKey: ['monitors', id], queryFn: () => api<Monitor>(`/monitors/${id}`), ...LIVE });
+  return useQuery({ queryKey: ['monitors', id], queryFn: () => api<MonitorDetails>(`/monitors/${id}`), ...LIVE });
 }
 
 export function useResults(id: string, range: Range) {

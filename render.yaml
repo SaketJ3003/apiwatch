@@ -26,6 +26,9 @@ services:
         sync: false
       - key: MAIL_FROM
         value: APIWatch <onboarding@resend.dev>
+      # Optional. A free key from console.groq.com turns on the AI-suggested cause.
+      - key: GROQ_API_KEY
+        sync: false
       # The demo API runs in the same container, so it is on a private address.
       - key: ALLOWED_PRIVATE_HOSTS
         value: localhost:3002

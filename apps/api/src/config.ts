@@ -19,6 +19,9 @@ const settings = z.object({
   DEMO_API_URL: z.url().optional(),
   DEMO_API_TOKEN: z.string().optional(),
   DEMO_EMAIL: z.email().default('demo@example.com'),
+  // Without a key, the AI parts are hidden and everything else works.
+  GROQ_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().default('openai/gpt-oss-120b'),
   // The folder with the built web app, when the API serves it too. Vite does this during development.
   WEB_FILES: z.string().optional(),
   // The header in which our host's proxy puts the visitor's address, in lower case. Rate limits need it.
