@@ -1,0 +1,107 @@
+# APIWatch
+
+APIWatch checks your APIs on a schedule and emails you when one fails. It also warns you when an API becomes unusually slow, which often happens before it fails.
+
+![The dashboard: the Payments API is slowing down, with a forecast of when it will pass its limit](apps/web/public/dashboard.png)
+
+**Why I built it.** Most simple uptime checkers only ask "is it up?". A payment API that suddenly takes three times as long is already hurting customers, but it still counts as "up". I wanted a tool that learns the normal speed of each API and speaks up when that changes.
+
+## What it does
+
+- Checks each API every minute, or less often if you choose
+- Detects when an API is down or slowing, and forecasts when it will pass your limit
+- Records each incident with a chart and a timeline
+- Emails you when an API goes down, slows down or recovers
+- Gives you a public status page for your customers
+- Has a demo API that you can slow down, break and fix with a button
+
+## Run it
+
+You need Node 24 and Docker.
+
+```
+git clone https://github.com/SaketJ3003/apiwatch.git
+cd apiwatch
+npm install
+cp .env.example .env
+npm run dev
+```
+
+In a second terminal, create the demo account with 7 days of sample data:
+
+```
+npm run seed
+```
+
+| Open | What it is |
+|---|---|
+| http://localhost:5174 | The app. Choose "Try the demo" |
+| http://localhost:8025 | Mailpit, which catches every email the app sends |
+
+`npm run services:down` stops the database, Redis and Mailpit.
+
+## How it is built
+
+```mermaid
+flowchart LR
+  Browser["Web app<br/>React"] -->|every 10 s| API["API<br/>NestJS"]
+  API --> DB[("PostgreSQL")]
+  API -->|add or remove schedules| Redis[("Redis<br/>BullMQ")]
+  Redis -->|due checks and emails| Worker["Worker<br/>NestJS"]
+  Worker --> DB
+  Worker -->|checks| Targets["Your APIs"]
+  Worker -->|alerts| Mail["Mail server"]
+```
+
+The API and the worker share one codebase but run as separate processes. A slow check can't slow down the website.
+
+**One check, step by step**
+
+1. Redis holds one repeating job per monitor. The worker picks it up when it is due.
+2. The worker looks up the address and refuses private ones, so nobody can use APIWatch to reach an internal network.
+3. It sends the request and measures the time.
+4. In one database transaction, it saves the result, runs the detection rules, and opens or closes incidents.
+5. New alerts go into a separate email queue, which tries again if the mail server fails.
+
+## How slowdown detection works
+
+- **Normal** is the median response time of the past 7 days, without checks made during incidents.
+- **Recent** is the median of the last 10 successful checks.
+- A slowdown opens when recent is more than **2 times** normal and at least 100 ms higher.
+- It closes when recent drops below **1.5 times** normal. The gap stops it from flickering on and off.
+- It needs 100 successful checks before it starts to judge.
+
+The forecast fits a straight line through the last 20 checks. It appears only when the line rises and fits well (R squared of at least 0.6).
+
+The rules are plain functions without database access, in [`apps/api/src/detection`](apps/api/src/detection).
+
+**Measured on my laptop with the demo API, checked every 5 seconds:** 16 seconds from "Break it" to the email, and 29 seconds from "Make it slow" to the warning.
+
+## Main decisions
+
+| Decision | Why | What it costs |
+|---|---|---|
+| Median instead of average | One very slow reply doesn't cause a false alarm | A real slowdown takes a few checks to show |
+| Alert after 3 failures in a row | One lost request is not an outage | With checks every minute, you hear about it after about 2 to 3 minutes |
+| The database prevents duplicates with unique rules | A job may run twice, but it can't create a second result, incident or alert | A few more indexes |
+| Sessions in the database, not JWTs | Logging out really ends the session | One small query per request |
+| The page asks every 10 seconds, no WebSockets | Checks run once a minute, so live updates would add little | Results can be up to 10 seconds old |
+| My own SVG chart | Small, and shows exactly what I need | Fewer features than a chart library |
+
+## Known limits
+
+- It can't predict sudden crashes. The forecast only sees a steady rise.
+- It checks from one place. A network problem near APIWatch can look like a problem with your API.
+- If an API becomes slower for good, its incident stays open until you pause and resume the monitor.
+- In a rare crash between sending an email and saving that it was sent, the email can arrive twice.
+- It sees APIs only from outside, so it can tell you that something is slow but not why.
+
+## Tests
+
+```
+npm test            # API, web and demo API tests. Docker must be running
+npm run test:e2e    # one browser test. Run npm run seed first
+npm run lint
+```
+
+There are 138 tests and one browser test. The API tests use a real PostgreSQL database and Redis. They cover every detection rule, blocked private addresses, duplicate jobs, a worker restart, and that users can't reach each other's data. The browser test breaks the demo API, waits for the incident, and fixes it again. GitHub Actions runs everything on each pull request.

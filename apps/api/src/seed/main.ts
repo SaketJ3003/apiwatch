@@ -39,6 +39,8 @@ const user = await prisma.user.create({
   },
 });
 
+await prisma.statusPage.create({ data: { userId: user.id, slug: 'demo', title: "Riya's shop" } });
+
 for (const sample of sampleMonitors) {
   const monitor = await prisma.monitor.create({
     data: {

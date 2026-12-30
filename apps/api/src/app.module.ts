@@ -11,10 +11,12 @@ import { HealthController } from './health/health.controller.js';
 import { IncidentsModule } from './incidents/incidents.module.js';
 import { MonitorsModule } from './monitors/monitors.module.js';
 import { QueueModule } from './queue/queue.module.js';
+import { StatsModule } from './stats/stats.module.js';
+import { PublicStatusController, StatusPageController } from './status-page/status-page.controller.js';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, QueueModule, AuthModule, MonitorsModule, IncidentsModule],
-  controllers: [HealthController, AlertsController, DemoController],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, QueueModule, AuthModule, MonitorsModule, IncidentsModule, StatsModule],
+  controllers: [HealthController, AlertsController, DemoController, StatusPageController, PublicStatusController],
   // Guards run in this order before every route: rate limit, origin, login.
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
