@@ -13,6 +13,10 @@ const settings = z.object({
     .transform((hosts) => hosts.split(',').map((host) => host.trim()).filter(Boolean)),
   SMTP_URL: z.string().min(1),
   MAIL_FROM: z.string().min(1),
+  // The demo buttons work only when both of these are set.
+  DEMO_API_URL: z.url().optional(),
+  DEMO_API_TOKEN: z.string().optional(),
+  DEMO_EMAIL: z.email().default('demo@example.com'),
   // How many proxies sit in front of the API. Rate limits need this to see the real visitor's address.
   TRUST_PROXY: z.coerce.number().int().default(0),
 });

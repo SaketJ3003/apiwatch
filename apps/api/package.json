@@ -7,7 +7,8 @@
     "dev": "prisma migrate deploy && nest start --watch --env-file ../../.env",
     "dev:worker": "node --watch --enable-source-maps --env-file=../../.env dist/worker.js",
     "build": "nest build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed": "node --enable-source-maps --env-file-if-exists=../../.env dist/seed/main.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.8.0",
