@@ -10,8 +10,9 @@ services:
     envVars:
       - key: API_PORT
         value: 10000
-      - key: TRUST_PROXY
-        value: 1
+      # Render sits behind Cloudflare, which always sets this header itself.
+      - key: VISITOR_IP_HEADER
+        value: cf-connecting-ip
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_POOL_SIZE

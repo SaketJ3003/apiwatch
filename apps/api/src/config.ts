@@ -21,8 +21,8 @@ const settings = z.object({
   DEMO_EMAIL: z.email().default('demo@example.com'),
   // The folder with the built web app, when the API serves it too. Vite does this during development.
   WEB_FILES: z.string().optional(),
-  // How many proxies sit in front of the API. Rate limits need this to see the real visitor's address.
-  TRUST_PROXY: z.coerce.number().int().default(0),
+  // The header in which our host's proxy puts the visitor's address, in lower case. Rate limits need it.
+  VISITOR_IP_HEADER: z.string().optional(),
 });
 
 export const config = settings.parse(process.env);

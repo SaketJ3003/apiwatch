@@ -2,6 +2,8 @@
 
 APIWatch checks your APIs on a schedule and emails you when one fails. It also warns you when an API becomes unusually slow, which often happens before it fails.
 
+**Live: https://apiwatch-wsu8.onrender.com** (choose "Try the demo", no account needed)
+
 ![The dashboard: the Payments API is slowing down, with a forecast of when it will pass its limit](apps/web/public/dashboard.png)
 
 **Why I built it.** Most simple uptime checkers only ask "is it up?". A payment API that suddenly takes three times as long is already hurting customers, but it still counts as "up". I wanted a tool that learns the normal speed of each API and speaks up when that changes.
@@ -97,6 +99,7 @@ I tested the container with the free plan's limits (512 MB of memory and 0.1 CPU
 ## Known limits
 
 - It can't predict sudden crashes. The forecast only sees a steady rise.
+- The live version has no email domain yet, so it can't send alerts to people who sign up. The demo's emails go to a test address.
 - On free hosting, a shared CPU can make some response times look longer than they were.
 - It checks from one place. A network problem near APIWatch can look like a problem with your API.
 - If an API becomes slower for good, its incident stays open until you pause and resume the monitor.
@@ -111,4 +114,4 @@ npm run test:e2e    # one browser test. Run npm run seed first
 npm run lint
 ```
 
-There are 138 tests and one browser test. The API tests use a real PostgreSQL database and Redis. They cover every detection rule, blocked private addresses, duplicate jobs, a worker restart, and that users can't reach each other's data. The browser test breaks the demo API, waits for the incident, and fixes it again. GitHub Actions runs everything on each pull request.
+There are 140 tests and one browser test. The API tests use a real PostgreSQL database and Redis. They cover every detection rule, blocked private addresses, duplicate jobs, a worker restart, and that users can't reach each other's data. The browser test breaks the demo API, waits for the incident, and fixes it again. GitHub Actions runs everything on each pull request.
