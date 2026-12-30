@@ -88,9 +88,16 @@ The rules are plain functions without database access, in [`apps/api/src/detecti
 | The page asks every 10 seconds, no WebSockets | Checks run once a minute, so live updates would add little | Results can be up to 10 seconds old |
 | My own SVG chart | Small, and shows exactly what I need | Fewer features than a chart library |
 
+## Hosting
+
+The live version runs on free plans: Render for the app and the queue, Supabase for PostgreSQL, and Resend for email. A free Render account can keep only one service awake all month, so [`deploy/start.mjs`](deploy/start.mjs) runs the API, the worker and the demo API as separate processes in one container. [`render.yaml`](render.yaml) describes the setup.
+
+I tested the container with the free plan's limits (512 MB of memory and 0.1 CPU). It used 177 MB after starting, and "Break it" led to an email in 17 seconds. When I wiped the queue, checks started again within 50 seconds.
+
 ## Known limits
 
 - It can't predict sudden crashes. The forecast only sees a steady rise.
+- On free hosting, a shared CPU can make some response times look longer than they were.
 - It checks from one place. A network problem near APIWatch can look like a problem with your API.
 - If an API becomes slower for good, its incident stays open until you pause and resume the monitor.
 - In a rare crash between sending an email and saving that it was sent, the email can arrive twice.

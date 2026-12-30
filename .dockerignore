@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+CLAUDE.md
+docs
+design
+apps/web/test-results
