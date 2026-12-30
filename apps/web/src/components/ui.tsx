@@ -73,8 +73,10 @@ export function Loading({ what }: { what: string }) {
 export function LoadError({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Couldn't load {what}</h2>
-      <p className="mt-1 mb-4 text-quiet">{error.message}</p>
+      <div role="alert">
+        <h2 className="text-lg font-semibold">Couldn't load {what}</h2>
+        <p className="mt-1 mb-4 text-quiet">{error.message}</p>
+      </div>
       <Button onClick={retry}>Try again</Button>
     </Card>
   );

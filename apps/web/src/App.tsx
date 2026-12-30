@@ -1,6 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router';
+import { Layout } from './components/Layout';
 import { RequireLogin } from './components/RequireLogin';
+import { AlertsPage } from './pages/AlertsPage';
 import { AuthPage } from './pages/AuthPage';
+import { IncidentDetailsPage } from './pages/IncidentDetailsPage';
+import { IncidentsPage } from './pages/IncidentsPage';
+import { MonitorDetailsPage } from './pages/MonitorDetailsPage';
 import { AddMonitorPage, EditMonitorPage } from './pages/MonitorFormPage';
 import { MonitorsPage } from './pages/MonitorsPage';
 
@@ -10,9 +15,15 @@ export function App() {
       <Route path="/login" element={<AuthPage key="login" mode="login" />} />
       <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
       <Route element={<RequireLogin />}>
-        <Route path="/monitors" element={<MonitorsPage />} />
-        <Route path="/monitors/new" element={<AddMonitorPage />} />
-        <Route path="/monitors/:id/edit" element={<EditMonitorPage />} />
+        <Route element={<Layout />}>
+          <Route path="/monitors" element={<MonitorsPage />} />
+          <Route path="/monitors/new" element={<AddMonitorPage />} />
+          <Route path="/monitors/:id" element={<MonitorDetailsPage />} />
+          <Route path="/monitors/:id/edit" element={<EditMonitorPage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/incidents/:id" element={<IncidentDetailsPage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/monitors" replace />} />
     </Routes>

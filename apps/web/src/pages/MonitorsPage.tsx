@@ -1,56 +1,73 @@
-import { useMutation } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { Button, ButtonLink, Card, LoadError, Loading, PageTitle } from '../components/ui';
-import { api } from '../lib/api';
-import { useMonitors } from '../lib/monitors';
-import { useSetUser, useUser } from '../lib/user';
+import { useState } from 'react';
+import { DemoControls } from '../components/DemoControls';
+import { HealthRing } from '../components/HealthRing';
+import { MonitorChartCard } from '../components/MonitorChartCard';
+import { MonitorList } from '../components/MonitorList';
+import { StatusCard } from '../components/StatusCard';
+import { ButtonLink, Card, LoadError, Loading, PageTitle } from '../components/ui';
+import { since } from '../lib/format';
+import { type Monitor, useMonitors } from '../lib/monitors';
+import { headline, mostUrgent } from '../lib/states';
+import { useUser } from '../lib/user';
 
+/** The dashboard. */
 export function MonitorsPage() {
   const { data: user } = useUser();
   const { data: monitors, error, refetch } = useMonitors();
-  const setUser = useSetUser();
-  const logout = useMutation({
-    mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
-    onSuccess: () => setUser(null),
-  });
+  const [chosenId, setChosenId] = useState<string | null>(null);
+
+  if (!monitors) {
+    if (error) return <LoadError what="your monitors" error={error} retry={refetch} />;
+    return <Loading what="your monitors" />;
+  }
+
+  // Until someone picks a monitor, show the one that needs attention most.
+  const selected = monitors.find((monitor) => monitor.id === chosenId) ?? mostUrgent(monitors);
+  if (!selected) return <NoMonitors />;
 
   return (
-    <main className="mx-auto flex max-w-295 flex-col gap-5 p-4">
-      <PageTitle
-        title="Monitors"
-        actions={
-          <>
-            <Button onClick={() => logout.mutate()}>Log out</Button>
-            <ButtonLink to="/monitors/new" kind="primary">
-              Add monitor
-            </ButtonLink>
-          </>
-        }
-      >
-        Logged in as {user?.name}
+    <>
+      <PageTitle title={headline(monitors)} actions={!user?.isDemo && <AddMonitorLink />}>
+        {error ? 'Connection lost. Showing the last known results.' : <LastCheck monitors={monitors} />}
       </PageTitle>
-      {error && !monitors && <LoadError what="your monitors" error={error} retry={refetch} />}
-      {!error && !monitors && <Loading what="your monitors" />}
-      {monitors?.length === 0 && (
-        <Card>
-          <h2 className="text-lg font-semibold">No monitors yet</h2>
-          <p className="mt-1 text-quiet">Add the first API you want to keep an eye on.</p>
-        </Card>
-      )}
-      {monitors && monitors.length > 0 && (
-        <Card>
-          <ul>
-            {monitors.map((monitor) => (
-              <li key={monitor.id}>
-                <Link to={`/monitors/${monitor.id}/edit`} className="flex min-h-13 items-center justify-between gap-4">
-                  <span className="min-w-0 truncate font-medium">{monitor.name}</span>
-                  <span className="text-quiet">Edit</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </main>
+      <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
+        <MonitorChartCard monitor={selected} linkToDetails />
+        <div className="flex min-w-0 flex-col gap-5 sm:flex-row xl:flex-col">
+          <StatusCard monitor={selected} />
+          <HealthRing monitors={monitors} />
+        </div>
+      </div>
+      <div className={`grid gap-5 ${user?.isDemo ? 'xl:grid-cols-[2fr_1fr]' : ''}`}>
+        <MonitorList monitors={monitors} selectedId={selected.id} onSelect={setChosenId} />
+        {user?.isDemo && <DemoControls />}
+      </div>
+    </>
+  );
+}
+
+const AddMonitorLink = () => (
+  <ButtonLink to="/monitors/new" kind="primary">
+    Add monitor
+  </ButtonLink>
+);
+
+function LastCheck({ monitors }: { monitors: Monitor[] }) {
+  const times = monitors.flatMap((monitor) => monitor.lastCheckAt ?? []).sort();
+  const latest = times.at(-1);
+  return <>{latest ? `Checked ${since(latest)} ago` : 'No checks yet'}</>;
+}
+
+function NoMonitors() {
+  return (
+    <>
+      <PageTitle title="Watch your first API" />
+      <Card>
+        <h2 className="text-lg font-semibold">No monitors yet</h2>
+        <p className="mt-1 mb-5 text-quiet">
+          Add the address of an API. APIWatch checks it every minute and emails you when it fails or slows down.
+        </p>
+        <AddMonitorLink />
+      </Card>
+    </>
   );
 }
