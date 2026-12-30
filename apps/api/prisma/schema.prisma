@@ -63,7 +63,35 @@ model Monitor {
   isPaused        Boolean      @default(false) @map("is_paused")
   isPublic        Boolean      @default(false) @map("is_public")
   user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  results         CheckResult[]
 
   @@index([userId])
   @@map("monitors")
+}
+
+enum CheckError {
+  TIMEOUT
+  DNS
+  CONNECTION
+  TLS
+  WRONG_STATUS
+  BLOCKED_URL
+}
+
+model CheckResult {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  monitorId    String      @map("monitor_id") @db.Uuid
+  scheduledFor DateTime    @map("scheduled_for") @db.Timestamptz(3)
+  checkedAt    DateTime    @map("checked_at") @db.Timestamptz(3)
+  ok           Boolean
+  statusCode   Int?        @map("status_code")
+  responseMs   Int?        @map("response_ms")
+  errorType    CheckError? @map("error_type")
+  monitor      Monitor     @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  /// A repeated job has the same scheduled time, so it can't save a second result.
+  @@unique([monitorId, scheduledFor])
+  @@index([monitorId, checkedAt(sort: Desc)])
+  @@map("check_results")
 }

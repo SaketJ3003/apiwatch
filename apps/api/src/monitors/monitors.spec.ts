@@ -1,9 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { logInNewUser, startTestApp } from '../../test/test-app.js';
+import { CheckSchedule } from '../queue/check-schedule.js';
 import { MAX_MONITORS } from './monitors.service.js';
 
-const payments = { name: 'Payments API', url: 'https://example.com/payments' };
+// A plain IP address, so the tests don't need a DNS lookup.
+const payments = { name: 'Payments API', url: 'https://93.184.215.14/payments' };
 
 describe('monitors', () => {
   let app: INestApplication;
@@ -36,6 +38,8 @@ describe('monitors', () => {
     expect((await other.send('get', `/monitors/${id}`)).status).toBe(404);
     expect((await other.send('patch', `/monitors/${id}`).send({ name: 'Mine now' })).status).toBe(404);
     expect((await other.send('delete', `/monitors/${id}`)).status).toBe(404);
+    expect((await other.send('post', `/monitors/${id}/pause`)).status).toBe(404);
+    expect((await other.send('post', `/monitors/${id}/resume`)).status).toBe(404);
 
     expect((await riya.send('get', `/monitors/${id}`)).body.name).toBe(payments.name);
   });
@@ -58,6 +62,37 @@ describe('monitors', () => {
     const response = await send('post', '/monitors').send({ ...payments, ...change });
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('INVALID_INPUT');
+  });
+
+  it('refuses a private address when adding, editing and testing', async () => {
+    const { send } = await logInNewUser(app);
+    const url = 'http://169.254.169.254/latest/meta-data';
+    expect((await send('post', '/monitors').send({ ...payments, url })).body.code).toBe('BLOCKED_URL');
+
+    const { id } = (await send('post', '/monitors').send(payments)).body;
+    expect((await send('patch', `/monitors/${id}`).send({ url })).body.code).toBe('BLOCKED_URL');
+
+    const test = await send('post', '/monitors/test').send({ url });
+    expect(test.body).toMatchObject({ ok: false, errorType: 'BLOCKED_URL' });
+  });
+
+  it('keeps the schedule in step with the monitor', async () => {
+    const { send } = await logInNewUser(app);
+    const every = async (id: string) => (await app.get(CheckSchedule).queue.getJobScheduler(id))?.every;
+    const { id } = (await send('post', '/monitors').send(payments)).body;
+    expect(await every(id)).toBe(60_000);
+
+    await send('patch', `/monitors/${id}`).send({ intervalSeconds: 300 });
+    expect(await every(id)).toBe(300_000);
+
+    expect((await send('post', `/monitors/${id}/pause`)).body.state).toBe('PAUSED');
+    expect(await every(id)).toBeUndefined();
+
+    expect((await send('post', `/monitors/${id}/resume`)).body.state).toBe('PENDING');
+    expect(await every(id)).toBe(300_000);
+
+    await send('delete', `/monitors/${id}`);
+    expect(await every(id)).toBeUndefined();
   });
 
   it(`allows ${MAX_MONITORS} monitors, even when many requests arrive at once`, async () => {
