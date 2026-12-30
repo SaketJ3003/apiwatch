@@ -55,4 +55,5 @@ export const testMonitorSchema = createMonitorSchema.pick({
 });
 export type TestMonitorInput = z.infer<typeof testMonitorSchema>;
 
-export const idSchema = z.uuid('This link is not valid');
+export const rangeSchema = z.object({ range: z.enum(['1h', '24h', '7d', '30d']).default('1h') });
+export type RangeInput = z.infer<typeof rangeSchema>;

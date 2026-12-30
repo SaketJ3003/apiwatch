@@ -6,11 +6,12 @@ import { AuthModule } from './auth/auth.module.js';
 import { OriginGuard } from './common/origin.guard.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { IncidentsModule } from './incidents/incidents.module.js';
 import { MonitorsModule } from './monitors/monitors.module.js';
 import { QueueModule } from './queue/queue.module.js';
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, QueueModule, AuthModule, MonitorsModule],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, QueueModule, AuthModule, MonitorsModule, IncidentsModule],
   controllers: [HealthController],
   // Guards run in this order before every route: rate limit, origin, login.
   providers: [

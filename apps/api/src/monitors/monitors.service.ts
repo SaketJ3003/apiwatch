@@ -5,6 +5,7 @@ import { AppError, notFound } from '../common/app-error.js';
 import { config } from '../config.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Monitor } from '../generated/prisma/client.js';
+import { closeForPause } from '../incidents/incident-recorder.js';
 import { CheckSchedule } from '../queue/check-schedule.js';
 import type { CreateMonitorInput, TestMonitorInput, UpdateMonitorInput } from './monitors.schemas.js';
 
@@ -60,7 +61,11 @@ export class MonitorsService {
     const before = await this.get(userId, id);
     if (before.isPaused === isPaused) return before;
     // After a pause we don't know how the API is doing, so it starts again from "pending".
-    const monitor = await this.prisma.monitor.update({ where: { id, userId }, data: { isPaused, state: 'PENDING' } });
+    const monitor = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.monitor.update({ where: { id, userId }, data: { isPaused, state: 'PENDING' } });
+      if (isPaused) await closeForPause(tx, id);
+      return updated;
+    });
     await this.schedule.update(monitor);
     return monitor;
   }

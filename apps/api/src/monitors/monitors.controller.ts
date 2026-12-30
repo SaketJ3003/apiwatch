@@ -1,16 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/auth.decorators.js';
+import { idSchema } from '../common/schemas.js';
 import type { Monitor, User } from '../generated/prisma/client.js';
 import {
   type CreateMonitorInput,
   createMonitorSchema,
-  idSchema,
+  type RangeInput,
+  rangeSchema,
   type TestMonitorInput,
   testMonitorSchema,
   type UpdateMonitorInput,
   updateMonitorSchema,
 } from './monitors.schemas.js';
+import { StatsService } from '../stats/stats.service.js';
 import { MonitorsService } from './monitors.service.js';
 
 const toView = (monitor: Monitor) => ({
@@ -21,7 +24,10 @@ const toView = (monitor: Monitor) => ({
 
 @Controller('monitors')
 export class MonitorsController {
-  constructor(private readonly monitors: MonitorsService) {}
+  constructor(
+    private readonly monitors: MonitorsService,
+    private readonly stats: StatsService,
+  ) {}
 
   @Get()
   async list(@CurrentUser() user: User) {
@@ -55,6 +61,22 @@ export class MonitorsController {
   @Get(':id')
   async get(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
     return toView(await this.monitors.get(user.id, id));
+  }
+
+  @Get(':id/results')
+  async results(
+    @CurrentUser() user: User,
+    @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: rangeSchema }) { range }: RangeInput,
+  ) {
+    await this.monitors.get(user.id, id); // replies 404 unless this user owns it
+    return this.stats.chart(id, range);
+  }
+
+  @Get(':id/uptime')
+  async uptime(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
+    await this.monitors.get(user.id, id);
+    return this.stats.uptime(id);
   }
 
   @Patch(':id')
