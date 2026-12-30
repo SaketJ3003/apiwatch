@@ -18,6 +18,7 @@ model User {
   /// The shared demo account can look at everything but change nothing.
   isDemo       Boolean   @default(false) @map("is_demo")
   sessions     Session[]
+  monitors     Monitor[]
 
   @@map("users")
 }
@@ -32,4 +33,37 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+enum HttpMethod {
+  GET
+  HEAD
+}
+
+/// "Paused" is not here: isPaused already says it, so the two can't disagree.
+enum MonitorState {
+  PENDING
+  HEALTHY
+  SLOW
+  DOWN
+}
+
+model Monitor {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId          String       @map("user_id") @db.Uuid
+  name            String
+  url             String
+  method          HttpMethod   @default(GET)
+  expectedStatus  Int          @default(200) @map("expected_status")
+  intervalSeconds Int          @default(60) @map("interval_seconds")
+  timeoutMs       Int          @default(10000) @map("timeout_ms")
+  limitMs         Int          @default(1000) @map("limit_ms")
+  state           MonitorState @default(PENDING)
+  isPaused        Boolean      @default(false) @map("is_paused")
+  isPublic        Boolean      @default(false) @map("is_public")
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("monitors")
 }

@@ -20,7 +20,7 @@ export function useUser() {
 export function useSetUser() {
   const queryClient = useQueryClient();
   return (user: User | null) => {
-    queryClient.clear();
     queryClient.setQueryData(['me'], user);
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
   };
 }
