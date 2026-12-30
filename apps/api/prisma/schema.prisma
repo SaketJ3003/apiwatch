@@ -11,13 +11,13 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  email        String    @unique
-  passwordHash String    @map("password_hash")
+  id           String      @id @default(uuid(7)) @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  email        String      @unique
+  passwordHash String      @map("password_hash")
   name         String
   /// The shared demo account can look at everything but change nothing.
-  isDemo       Boolean   @default(false) @map("is_demo")
+  isDemo       Boolean     @default(false) @map("is_demo")
   sessions     Session[]
   monitors     Monitor[]
   statusPage   StatusPage?
@@ -51,25 +51,26 @@ enum MonitorState {
 }
 
 model Monitor {
-  id              String       @id @default(uuid(7)) @db.Uuid
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  userId          String       @map("user_id") @db.Uuid
+  id              String        @id @default(uuid(7)) @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId          String        @map("user_id") @db.Uuid
   name            String
   url             String
-  method          HttpMethod   @default(GET)
-  expectedStatus  Int          @default(200) @map("expected_status")
-  intervalSeconds Int          @default(60) @map("interval_seconds")
-  timeoutMs       Int          @default(10000) @map("timeout_ms")
-  limitMs         Int          @default(1000) @map("limit_ms")
-  state           MonitorState @default(PENDING)
-  isPaused        Boolean      @default(false) @map("is_paused")
-  isPublic        Boolean      @default(false) @map("is_public")
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method          HttpMethod    @default(GET)
+  expectedStatus  Int           @default(200) @map("expected_status")
+  intervalSeconds Int           @default(60) @map("interval_seconds")
+  timeoutMs       Int           @default(10000) @map("timeout_ms")
+  limitMs         Int           @default(1000) @map("limit_ms")
+  state           MonitorState  @default(PENDING)
+  isPaused        Boolean       @default(false) @map("is_paused")
+  isPublic        Boolean       @default(false) @map("is_public")
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// The usual response time. The worker updates it after each check. Empty while it is still learning.
-  normalMs        Int?         @map("normal_ms")
+  normalMs        Int?          @map("normal_ms")
   results         CheckResult[]
   hourlyStats     HourlyStat[]
   incidents       Incident[]
+  releases        Release[]
 
   @@index([userId])
   @@map("monitors")
@@ -123,17 +124,19 @@ enum IncidentType {
 }
 
 model Incident {
-  id         String          @id @default(uuid(7)) @db.Uuid
-  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  monitorId  String          @map("monitor_id") @db.Uuid
-  type       IncidentType
-  startedAt  DateTime        @map("started_at") @db.Timestamptz(3)
-  resolvedAt DateTime?       @map("resolved_at") @db.Timestamptz(3)
-  normalMs   Int?            @map("normal_ms")
-  peakMs     Int?            @map("peak_ms")
-  monitor    Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-  events     IncidentEvent[]
-  alerts     Alert[]
+  id          String          @id @default(uuid(7)) @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  monitorId   String          @map("monitor_id") @db.Uuid
+  type        IncidentType
+  startedAt   DateTime        @map("started_at") @db.Timestamptz(3)
+  resolvedAt  DateTime?       @map("resolved_at") @db.Timestamptz(3)
+  normalMs    Int?            @map("normal_ms")
+  peakMs      Int?            @map("peak_ms")
+  monitor     Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  events      IncidentEvent[]
+  alerts      Alert[]
+  logUploads  LogUpload[]
+  suggestions AiSuggestion[]
 
   /// Only one open incident of each type for a monitor.
   @@unique([monitorId, type], where: raw("resolved_at IS NULL"), map: "one_open_incident_per_type")
@@ -204,4 +207,52 @@ model StatusPage {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("status_pages")
+}
+
+model Release {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  monitorId  String   @map("monitor_id") @db.Uuid
+  version    String
+  releasedAt DateTime @map("released_at") @db.Timestamptz(3)
+  note       String   @default("")
+  monitor    Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, releasedAt(sort: Desc)])
+  @@map("releases")
+}
+
+model LogUpload {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  incidentId   String   @map("incident_id") @db.Uuid
+  /// Secrets, emails and IP addresses are removed before saving.
+  redactedText String   @map("redacted_text")
+  lineCount    Int      @map("line_count")
+  incident     Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt(sort: Desc)])
+  @@map("log_uploads")
+}
+
+enum Verdict {
+  NONE
+  RIGHT
+  WRONG
+}
+
+model AiSuggestion {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  incidentId String   @map("incident_id") @db.Uuid
+  /// Empty when the AI said that there is not enough evidence.
+  cause      String?
+  checkFirst String   @map("check_first")
+  /// A list of { id, text, used }.
+  evidence   Json
+  verdict    Verdict  @default(NONE)
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt(sort: Desc)])
+  @@map("ai_suggestions")
 }

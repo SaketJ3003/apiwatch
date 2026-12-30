@@ -61,7 +61,8 @@ export class MonitorsController {
 
   @Get(':id')
   async get(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
-    return this.toView(await this.monitors.get(user.id, id));
+    const view = await this.toView(await this.monitors.get(user.id, id));
+    return { ...view, releases: await this.monitors.latestReleases(id) };
   }
 
   @Get(':id/results')

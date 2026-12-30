@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "seed": "npm run migrate -w apps/api && npm run build -w apps/api && npm run seed -w apps/api",
-    "test:e2e": "npm run test:e2e -w apps/web"
+    "test:e2e": "npm run test:e2e -w apps/web",
+    "ai:samples": "npm run ai:samples -w apps/api"
   },
   "engines": {
     "node": ">=24"

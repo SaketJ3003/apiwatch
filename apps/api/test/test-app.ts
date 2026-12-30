@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { AI_PROVIDER, type AiProvider } from '../src/ai/ai-provider.js';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { SESSION_COOKIE } from '../src/auth/session-cookie.js';
@@ -9,8 +10,12 @@ import { config } from '../src/config.js';
 import { configureApp } from '../src/configure-app.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 
-export async function startTestApp(): Promise<INestApplication> {
-  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+/** Tests never call the real AI. Pass a pretend one to test the AI parts. */
+export async function startTestApp(ai: AiProvider | null = null): Promise<INestApplication> {
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(AI_PROVIDER)
+    .useValue(ai)
+    .compile();
   const app = module.createNestApplication({ logger: ['error'] });
   configureApp(app);
   await app.init();
