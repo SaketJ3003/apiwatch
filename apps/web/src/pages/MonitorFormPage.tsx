@@ -13,7 +13,8 @@ function useChangeMonitors<Input>(change: (input: Input) => Promise<unknown>) {
     mutationFn: change,
     onSuccess: async () => {
       await navigate('/monitors');
-      await queryClient.invalidateQueries({ queryKey: ['monitors'] });
+      await queryClient.invalidateQueries({ queryKey: ['monitors'], exact: true });
+      queryClient.removeQueries({ queryKey: ['monitors'], type: 'inactive' });
     },
   });
 }
@@ -21,7 +22,7 @@ function useChangeMonitors<Input>(change: (input: Input) => Promise<unknown>) {
 export function AddMonitorPage() {
   const save = useChangeMonitors((input: MonitorInput) => api('/monitors', { method: 'POST', body: input }));
   return (
-    <main className="mx-auto flex max-w-295 flex-col gap-5 p-4">
+    <>
       <PageTitle title="Add monitor" />
       <MonitorForm start={newMonitor} error={save.error} onSave={save.mutate}>
         <Button type="submit" kind="primary" disabled={save.isPending}>
@@ -29,7 +30,7 @@ export function AddMonitorPage() {
         </Button>
         <ButtonLink to="/monitors">Cancel</ButtonLink>
       </MonitorForm>
-    </main>
+    </>
   );
 }
 
@@ -51,7 +52,7 @@ function EditForm({ monitor }: { monitor: Monitor }) {
   }
 
   return (
-    <main className="mx-auto flex max-w-295 flex-col gap-5 p-4">
+    <>
       <PageTitle title={`Edit ${monitor.name}`} />
       <MonitorForm start={monitor} error={save.error ?? remove.error} onSave={save.mutate}>
         <Button type="submit" kind="primary" disabled={save.isPending}>
@@ -62,6 +63,6 @@ function EditForm({ monitor }: { monitor: Monitor }) {
           Delete monitor
         </Button>
       </MonitorForm>
-    </main>
+    </>
   );
 }
