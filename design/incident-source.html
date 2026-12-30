@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>APIWatch incident, Payments slowdown</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+body{margin:0;background:#fff}
+a{color:#14171f}a:hover{color:#3346d3}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #3346d3;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #ffffff; color: #14171f; font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-size: 16px; line-height: 1.45">
+<div style="background: #ff9a2e; padding: 20px 40px 0">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px">
+<div style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em">APIWatch</div>
+<nav style="display: flex; flex-wrap: wrap; gap: 4px 24px; flex-grow: 1">
+<a href="Main.dc.html" style="padding: 10px 0; text-decoration: none">Monitors</a>
+<a href="#cause" style="padding: 10px 0; font-weight: 700; text-decoration: none; border-bottom: 3px solid #14171f">Incidents</a>
+</nav>
+<button type="button" onClick="{{resolve}}" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 6px; background: #14171f; color: #ffffff; font-size: 16px; font-weight: 700">{{resolveLabel}}</button>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 40px; padding: 36px 0 28px">
+<div style="flex: 1 1 460px; min-width: 0">
+<h1 style="margin: 0; font-size: 46px; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em">Payments API is 2.6x slower than usual</h1>
+<p style="margin: 10px 0 0; font-size: 18px">{{status}}</p>
+</div>
+<div style="display: flex; gap: 36px">
+<div><div style="font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">520 ms</div><div>now</div></div>
+<div><div style="font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em">200 ms</div><div>usual</div></div>
+</div>
+</div>
+<div role="img" aria-label="Response time for each check from 12:00 to 12:48, rising from 12:22" style="height: 170px; display: flex; align-items: flex-end; gap: 5px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="48">
+<div style="flex: 1 1 0; min-width: 0; height: {{b.h}}; background: {{b.c}}"></div>
+</sc-for>
+</div>
+</div>
+<div aria-hidden="true" style="display: flex; justify-content: space-between; padding: 8px 40px 0; font-size: 14px; color: #50566a"><span>12:00</span><span>12:22 slowdown begins</span><span>12:48</span></div>
+<main style="display: flex; flex-wrap: wrap; gap: 40px 72px; padding: 40px 40px 32px">
+<section id="cause" style="flex: 3 1 460px; min-width: 0">
+<div style="font-size: 15px; color: #50566a">Likely cause, suggested by AI</div>
+<h2 style="margin: 4px 0 24px; font-size: 32px; line-height: 1.12; font-weight: 800; letter-spacing: -0.025em">Release v2.3 is running out of database connections</h2>
+<div style="display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 18px 20px; align-items: start">
+<div style="font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">4 min</div><div>between release v2.3 at 12:18 and the first slow check at 12:22</div>
+<div style="font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">87%</div><div>of error log lines say “connection pool timeout” (412 of 474)</div>
+<div style="font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">Normal</div><div>Login, on the same server, so the server itself is probably fine</div>
+</div>
+<div style="margin-top: 28px; padding: 20px 24px; background: #eceef4; border-radius: 8px">
+<div style="font-weight: 700">Check first</div>
+<div>The connection limit changed in v2.3. If it is lower than before, undo the release.</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px">
+<button type="button" onClick="{{yes}}" aria-pressed="{{isYes}}" style="min-height: 44px; padding: 0 20px; border: 2px solid #14171f; border-radius: 6px; font-size: 16px; font-weight: 700; background: {{yesBg}}; color: {{yesInk}}">This is the cause</button>
+<button type="button" onClick="{{no}}" aria-pressed="{{isNo}}" style="min-height: 44px; padding: 0 20px; border: 2px solid #14171f; border-radius: 6px; font-size: 16px; font-weight: 700; background: {{noBg}}; color: {{noInk}}">Not the cause</button>
+<span aria-live="polite" style="color: #50566a">{{verdict}}</span>
+</div>
+</section>
+<section style="flex: 2 1 320px; min-width: 0">
+<h2 style="margin: 0 0 16px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">Timeline</h2>
+<div style="display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 14px 16px">
+<div style="font-weight: 700">12:18</div><div>Release v2.3 went live</div>
+<div style="font-weight: 700">12:22</div><div>Response times began rising</div>
+<div style="font-weight: 700">12:32</div><div>Slowdown confirmed over 10 checks. Email sent to Riya</div>
+<div style="font-weight: 700">12:33</div><div>AI compared logs and releases, and suggested a cause</div>
+<div style="font-weight: 700">12:36</div><div>Riya opened this incident</div>
+</div>
+<div style="margin-top: 32px; padding-top: 24px; border-top: 2px solid #14171f">
+<h2 style="margin: 0 0 8px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">Incident report</h2>
+<p style="margin: 0; color: #50566a">{{report}}</p>
+</div>
+</section>
+</main>
+<footer style="padding: 0 40px 28px; font-size: 14px; color: #50566a">Sample data.</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1180}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { v: null, done: false }; }
+renderVals() {
+const { v, done } = this.state;
+const bars = Array.from({ length: 48 }, (_, i) => {
+const n = Math.abs(Math.sin(i * 12.9 + 15.4));
+return { h: (i < 22 ? 30 + n * 8 : Math.min(98, 32 + (i - 22) * 2.4 + n * 8)) + '%', c: i < 22 ? '#c46a08' : '#14171f' };
+});
+const D = '#14171f', W = '#ffffff';
+return {
+bars, isYes: v === 'y', isNo: v === 'n',
+yesBg: v === 'y' ? D : W, yesInk: v === 'y' ? W : D, noBg: v === 'n' ? D : W, noInk: v === 'n' ? W : D,
+yes: () => this.setState({ v: 'y' }), no: () => this.setState({ v: 'n' }),
+verdict: v === 'y' ? 'Saved to the report.' : v === 'n' ? 'Marked wrong. The report will leave it out.' : '',
+resolve: () => this.setState({ done: !done }), resolveLabel: done ? 'Reopen' : 'Mark resolved',
+status: done ? 'Resolved. It slowed down but never went offline.' : 'Open for 16 minutes. It still answers every check, so nothing is offline yet.',
+report: done ? 'Draft ready. It covers the timeline, the cause and how to prevent a repeat.' : 'AI drafts this when you mark the incident resolved. You edit it before anyone sees it.'
+};
+}
+}
+</script>
+</body>
+</html>
