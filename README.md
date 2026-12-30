@@ -111,14 +111,15 @@ Logs are treated as untrusted text and are never part of the instructions. The i
 
 ## Hosting
 
-The live version runs on free plans: Render for the app and the queue, Supabase for PostgreSQL, and Resend for email. A free Render account can keep only one service awake all month, so [`deploy/start.mjs`](deploy/start.mjs) runs the API, the worker and the demo API as separate processes in one container. [`render.yaml`](render.yaml) describes the setup.
+The live version runs on free plans: Render for the app and the queue, Supabase for PostgreSQL, and Brevo for email. A free Render account can keep only one service awake all month, so [`deploy/start.mjs`](deploy/start.mjs) runs the API, the worker and the demo API as separate processes in one container. [`render.yaml`](render.yaml) describes the setup.
 
 I tested the container with the free plan's limits (512 MB of memory and 0.1 CPU). It used 177 MB after starting, and "Break it" led to an email in 17 seconds. When I wiped the queue, checks started again within 50 seconds.
 
 ## Known limits
 
 - It can't predict sudden crashes. The forecast only sees a steady rise.
-- The live version has no email domain yet, so it can't send alerts to people who sign up. The demo's emails go to a test address.
+- The live version has no email domain of its own, so alerts may land in spam. The free email plan allows 300 emails a day. The demo's emails go to a test address.
+- It doesn't check that people own the email address they sign up with.
 - On free hosting, a shared CPU can make some response times look longer than they were.
 - It checks from one place. A network problem near APIWatch can look like a problem with your API.
 - If an API becomes slower for good, its incident stays open until you pause and resume the monitor.
