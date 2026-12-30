@@ -31,6 +31,15 @@ export class AuthController {
     return this.logIn(await this.auth.login(input), response);
   }
 
+  /** "Try the demo": logs in to the shared account, which can look but not change anything. */
+  @Public()
+  @perMinute(10)
+  @HttpCode(200)
+  @Post('demo')
+  async demo(@Res({ passthrough: true }) response: Response) {
+    return this.logIn(await this.auth.findDemoUser(), response);
+  }
+
   @DemoAllowed()
   @HttpCode(204)
   @Post('logout')

@@ -38,6 +38,12 @@ export class AuthService {
     return user;
   }
 
+  async findDemoUser(): Promise<User> {
+    const user = await this.prisma.user.findFirst({ where: { isDemo: true } });
+    if (!user) throw new AppError(404, 'NO_DEMO', 'The demo is not set up here yet.');
+    return user;
+  }
+
   /** Saves a new session and returns the token for the cookie. */
   async startSession(userId: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
