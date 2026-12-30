@@ -1,22 +1,27 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { type Job, Queue, Worker } from 'bullmq';
+import { AlertQueue } from '../alerts/alert-queue.js';
 import { connection } from '../queue/check-schedule.js';
 import { StatsService } from './stats.service.js';
 
 const QUEUE = 'maintenance';
 const HOUR = 60 * 60 * 1000;
 
-// Regular housekeeping: hourly stats every hour, and deleting old rows every night.
+// Regular housekeeping: missed emails every minute, hourly stats every hour, old rows every night.
 @Injectable()
 export class MaintenanceWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(MaintenanceWorker.name);
   private readonly queue = new Queue(QUEUE, { connection });
   private worker?: Worker;
 
-  constructor(private readonly stats: StatsService) {}
+  constructor(
+    private readonly stats: StatsService,
+    private readonly alerts: AlertQueue,
+  ) {}
 
   async onApplicationBootstrap(): Promise<void> {
     const options = { opts: { removeOnComplete: true, removeOnFail: 20 } };
+    await this.queue.upsertJobScheduler('missed-alerts', { pattern: '* * * * *' }, options);
     await this.queue.upsertJobScheduler('hourly-stats', { pattern: '1 * * * *' }, options);
     await this.queue.upsertJobScheduler('clean-up', { pattern: '15 3 * * *', tz: 'UTC' }, options);
 
@@ -29,6 +34,7 @@ export class MaintenanceWorker implements OnApplicationBootstrap, OnModuleDestro
   }
 
   private async handle(job: Job): Promise<void> {
+    if (job.repeatJobKey === 'missed-alerts') await this.alerts.addMissed();
     if (job.repeatJobKey === 'clean-up') await this.stats.deleteOldRows();
     if (job.repeatJobKey === 'hourly-stats') await this.stats.saveHourlyStats(new Date(Date.now() - 3 * HOUR));
   }

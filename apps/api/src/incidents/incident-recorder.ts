@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Check, detect, findStart } from '../detection/detect.js';
 import { rules } from '../detection/rules.js';
-import type { CheckError, Incident, IncidentType, Prisma } from '../generated/prisma/client.js';
+import type { AlertType, CheckError, Incident, IncidentType, Prisma } from '../generated/prisma/client.js';
 
 type Transaction = Prisma.TransactionClient;
 type SavedCheck = Check & { errorType: CheckError | null };
@@ -21,15 +21,19 @@ const failureReasons: Record<CheckError, string> = {
 // Turns the decision from detect() into saved incidents, events and monitor state.
 @Injectable()
 export class IncidentRecorder {
-  /** Call it after saving a check, in the same transaction and with the monitor's row locked. */
-  async update(tx: Transaction, monitorId: string): Promise<void> {
+  /**
+   * Call it after saving a check, in the same transaction and with the monitor's row locked.
+   * Returns the ids of new alerts, to be sent once the transaction is saved.
+   */
+  async update(tx: Transaction, monitorId: string): Promise<string[]> {
     const checks: SavedCheck[] = await tx.checkResult.findMany({
       where: { monitorId },
       orderBy: { checkedAt: 'desc' },
       take: CHECKS_TO_LOAD,
     });
     const newest = checks[0];
-    if (!newest) return;
+    if (!newest) return [];
+    const alertIds: string[] = [];
 
     const open = await tx.incident.findMany({ where: { monitorId, resolvedAt: null } });
     const openDown = open.find((incident) => incident.type === 'DOWN');
@@ -46,19 +50,21 @@ export class IncidentRecorder {
 
     if (decision.down === 'OPEN') {
       const reason = newest.errorType ? failureReasons[newest.errorType] : 'unknown reason';
-      await openIncident(tx, monitorId, 'DOWN', findStart('DOWN', checks, 0), normalMs, null, [
+      const down = await openIncident(tx, monitorId, 'DOWN', findStart('DOWN', checks, 0), normalMs, null, [
         { kind: 'STARTED', message: `Checks began to fail: ${reason}` },
         { kind: 'CONFIRMED', message: `Down after ${rules.down.failuresToOpen} failed checks in a row`, happenedAt: now },
       ]);
+      alertIds.push(await createAlert(tx, down, 'DOWN'));
       if (openSlow) await addEvent(tx, openSlow, 'WENT_DOWN', 'The API went down while it was slow', now);
     }
     if (decision.down === 'CLOSE' && openDown) {
       await closeIncident(tx, openDown, 'RECOVERED', 'The API is replying again', now);
+      alertIds.push(await createAlert(tx, openDown, 'RECOVERED'));
     }
 
     if (decision.slow === 'OPEN' && normalMs !== null) {
       const recentMs = Math.round(decision.recentMs ?? 0);
-      await openIncident(tx, monitorId, 'SLOW', findStart('SLOW', checks, normalMs), normalMs, newest.responseMs, [
+      const slow = await openIncident(tx, monitorId, 'SLOW', findStart('SLOW', checks, normalMs), normalMs, newest.responseMs, [
         { kind: 'STARTED', message: 'Response times began rising' },
         {
           kind: 'CONFIRMED',
@@ -66,14 +72,17 @@ export class IncidentRecorder {
           happenedAt: now,
         },
       ]);
+      alertIds.push(await createAlert(tx, slow, 'SLOW'));
     }
     if (decision.slow === 'CLOSE' && openSlow) {
       await closeIncident(tx, openSlow, 'RECOVERED', 'Response times are close to normal again', now);
+      alertIds.push(await createAlert(tx, openSlow, 'RECOVERED'));
     } else if (openSlow && (newest.responseMs ?? 0) > (openSlow.peakMs ?? 0) && newest.ok) {
       await tx.incident.update({ where: { id: openSlow.id }, data: { peakMs: newest.responseMs } });
     }
 
     await tx.monitor.update({ where: { id: monitorId }, data: { state: decision.state, normalMs } });
+    return alertIds;
   }
 }
 
@@ -117,6 +126,16 @@ async function closeIncident(
 ): Promise<void> {
   await tx.incident.update({ where: { id: incident.id }, data: { resolvedAt: now } });
   await addEvent(tx, incident, kind, message, now);
+}
+
+/** Saves the email we owe the owner. The database allows one of each type for an incident. */
+async function createAlert(tx: Transaction, incident: Incident, type: AlertType): Promise<string> {
+  const { user } = await tx.monitor.findUniqueOrThrow({
+    where: { id: incident.monitorId },
+    select: { user: { select: { email: true } } },
+  });
+  const alert = await tx.alert.create({ data: { incidentId: incident.id, type, recipient: user.email } });
+  return alert.id;
 }
 
 async function addEvent(

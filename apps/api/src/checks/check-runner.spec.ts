@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import type { INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AlertQueue } from '../alerts/alert-queue.js';
 import { config } from '../config.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -34,7 +35,7 @@ describe('scheduled checks', () => {
     url = `http://${host}/`;
     config.ALLOWED_PRIVATE_HOSTS.push(host);
 
-    app = await Test.createTestingModule({ imports: [DatabaseModule, QueueModule], providers: [CheckRunner, IncidentRecorder] }).compile();
+    app = await Test.createTestingModule({ imports: [DatabaseModule, QueueModule], providers: [CheckRunner, IncidentRecorder, AlertQueue] }).compile();
     await app.get(CheckSchedule).queue.obliterate({ force: true });
   });
   afterAll(async () => {

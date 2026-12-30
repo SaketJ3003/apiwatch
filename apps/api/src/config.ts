@@ -11,6 +11,8 @@ const settings = z.object({
     .string()
     .default('')
     .transform((hosts) => hosts.split(',').map((host) => host.trim()).filter(Boolean)),
+  SMTP_URL: z.string().min(1),
+  MAIL_FROM: z.string().min(1),
   // How many proxies sit in front of the API. Rate limits need this to see the real visitor's address.
   TRUST_PROXY: z.coerce.number().int().default(0),
 });
