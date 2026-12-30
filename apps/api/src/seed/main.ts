@@ -26,6 +26,13 @@ const prisma = app.get(PrismaService);
 const schedule = app.get(CheckSchedule);
 const now = Date.now();
 
+// On a server we run this at every start, so there it must keep the demo account it already has.
+// The status page is created last, so finding it means that an earlier run finished.
+if (process.argv.includes('--if-missing') && (await prisma.statusPage.count({ where: { user: { isDemo: true } } })) > 0) {
+  await app.close();
+  process.exit();
+}
+
 const oldMonitors = await prisma.monitor.findMany({ where: { user: { isDemo: true } } });
 for (const monitor of oldMonitors) await schedule.remove(monitor.id);
 await prisma.user.deleteMany({ where: { isDemo: true } });
@@ -38,8 +45,6 @@ const user = await prisma.user.create({
     passwordHash: await hashPassword(randomBytes(32).toString('hex')), // nobody knows it: the demo has its own button
   },
 });
-
-await prisma.statusPage.create({ data: { userId: user.id, slug: 'demo', title: "Riya's shop" } });
 
 for (const sample of sampleMonitors) {
   const monitor = await prisma.monitor.create({
@@ -55,7 +60,12 @@ for (const sample of sampleMonitors) {
       normalMs: sample.usualMs,
     },
   });
-  await prisma.checkResult.createMany({ data: sampleResults(monitor.id, sample, now) });
+  // PostgreSQL unpacks the rows from one piece of JSON. With createMany, 10,000 rows need too much memory for a small server.
+  await prisma.$executeRaw`
+    INSERT INTO check_results (id, monitor_id, scheduled_for, checked_at, ok, status_code, response_ms, error_type)
+    SELECT gen_random_uuid(), ${monitor.id}::uuid, "checkedAt", "checkedAt", ok, "statusCode", "responseMs", "errorType"::"CheckError"
+    FROM jsonb_to_recordset(${JSON.stringify(sampleResults(monitor.id, sample, now))}::jsonb)
+      AS row ("checkedAt" timestamptz, ok boolean, "statusCode" int, "responseMs" int, "errorType" text)`;
 
   for (const { type, daysAgo, minutes } of sampleIncidents.filter((item) => item.monitor === sample.name)) {
     const startedAt = incidentStart(now, daysAgo);
@@ -84,5 +94,6 @@ for (const sample of sampleMonitors) {
 }
 
 await app.get(StatsService).saveHourlyStats(new Date(now - (SAMPLE_DAYS + 1) * DAY));
+await prisma.statusPage.create({ data: { userId: user.id, slug: 'demo', title: "Riya's shop" } });
 console.log(`Demo account ready: ${sampleMonitors.length} monitors with ${SAMPLE_DAYS} days of sample data`);
 await app.close();
