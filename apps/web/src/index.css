@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+/* Colours that change between light and dark mode. */
+:root {
+  color-scheme: light;
+  --page: #eef0f4;
+  --card: #ffffff;
+  --ink: #15171c;
+  --quiet: #5d6370;
+  --line: #dcdfe6;
+  --selected: #eef0f4;
+  --healthy: #2f5bff;
+  --band: #e6ebfb;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0c0d10;
+  --card: #17191e;
+  --ink: #f4f5f7;
+  --quiet: #a0a5b1;
+  --line: #2b2e36;
+  --selected: #23262d;
+  --healthy: #6d8dff;
+  --band: #262b3a;
+}
+
+/* Gives Tailwind class names to our colours, such as bg-card and text-quiet. */
+@theme inline {
+  --font-sans: 'Geist Variable', Inter, system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-quiet: var(--quiet);
+  --color-line: var(--line);
+  --color-selected: var(--selected);
+  --color-healthy: var(--healthy);
+  --color-band: var(--band);
+  --color-primary: #2f5bff;
+  --color-slow: #ff9130;
+  --color-on-slow: #15171c;
+  --color-down: #c4243a;
+  --color-down-mark: #d42b3f;
+  --radius-card: 24px;
+  --radius-button: 14px;
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid #4b74ff;
+    outline-offset: 2px;
+  }
+}
+
+@utility big-number {
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

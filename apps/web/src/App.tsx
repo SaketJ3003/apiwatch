@@ -1,26 +1,17 @@
-import { useEffect, useState } from 'react';
-
-type ApiState = 'checking' | 'running' | 'unreachable';
-
-const messages: Record<ApiState, string> = {
-  checking: 'Checking the API...',
-  running: 'The API is running.',
-  unreachable: 'The API is not replying. Is "npm run dev" still running?',
-};
+import { Navigate, Route, Routes } from 'react-router';
+import { RequireLogin } from './components/RequireLogin';
+import { AuthPage } from './pages/AuthPage';
+import { MonitorsPage } from './pages/MonitorsPage';
 
 export function App() {
-  const [apiState, setApiState] = useState<ApiState>('checking');
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => setApiState(response.ok ? 'running' : 'unreachable'))
-      .catch(() => setApiState('unreachable'));
-  }, []);
-
   return (
-    <main>
-      <h1>APIWatch</h1>
-      <p role="status">{messages[apiState]}</p>
-    </main>
+    <Routes>
+      <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+      <Route path="/signup" element={<AuthPage key="signup" mode="signup" />} />
+      <Route element={<RequireLogin />}>
+        <Route path="/monitors" element={<MonitorsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/monitors" replace />} />
+    </Routes>
   );
 }
