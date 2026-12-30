@@ -7,7 +7,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     super({
-      adapter: new PrismaPg({ connectionString: config.DATABASE_URL }),
+      adapter: new PrismaPg({ connectionString: config.DATABASE_URL, max: config.DATABASE_POOL_SIZE }),
       // Prisma gives up on a queued transaction after 2 seconds, which is too short for a busy moment.
       transactionOptions: { maxWait: 15_000, timeout: 15_000 },
     });

@@ -1,0 +1,44 @@
+# Tells Render what to create. Values with "sync: false" are secrets that you type into Render, never here.
+services:
+  - type: web
+    name: apiwatch
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass # only after GitHub Actions passes
+    envVars:
+      - key: API_PORT
+        value: 10000
+      - key: TRUST_PROXY
+        value: 1
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_POOL_SIZE
+        value: 5
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: apiwatch-queue
+          property: connectionString
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        value: APIWatch <onboarding@resend.dev>
+      # The demo API runs in the same container, so it is on a private address.
+      - key: ALLOWED_PRIVATE_HOSTS
+        value: localhost:3002
+      - key: DEMO_API_URL
+        value: http://localhost:3002
+      - key: DEMO_API_TOKEN
+        generateValue: true
+      # Resend's test address: it accepts the demo's emails, and nobody receives them.
+      - key: DEMO_EMAIL
+        value: delivered@resend.dev
+
+  - type: keyvalue
+    name: apiwatch-queue
+    plan: free
+    region: singapore
+    ipAllowList: [] # only our own service can connect
+    maxmemoryPolicy: noeviction # never drop jobs to save memory
