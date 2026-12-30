@@ -1,10 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/auth.decorators.js';
 import type { Monitor, User } from '../generated/prisma/client.js';
 import {
   type CreateMonitorInput,
   createMonitorSchema,
   idSchema,
+  type TestMonitorInput,
+  testMonitorSchema,
   type UpdateMonitorInput,
   updateMonitorSchema,
 } from './monitors.schemas.js';
@@ -28,6 +31,25 @@ export class MonitorsController {
   @Post()
   async create(@CurrentUser() user: User, @Body({ schema: createMonitorSchema }) input: CreateMonitorInput) {
     return toView(await this.monitors.create(user.id, input));
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('test')
+  test(@Body({ schema: testMonitorSchema }) input: TestMonitorInput) {
+    return this.monitors.test(input);
+  }
+
+  @HttpCode(200)
+  @Post(':id/pause')
+  async pause(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
+    return toView(await this.monitors.setPaused(user.id, id, true));
+  }
+
+  @HttpCode(200)
+  @Post(':id/resume')
+  async resume(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
+    return toView(await this.monitors.setPaused(user.id, id, false));
   }
 
   @Get(':id')

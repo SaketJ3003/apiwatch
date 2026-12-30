@@ -10,7 +10,12 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     globalSetup: 'test/global-setup.ts',
-    // Tests use their own database, so they never touch your data.
-    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '', WEB_ORIGIN: 'http://localhost:5174' },
+    // Tests use their own database and Redis number, so they never touch your data.
+    env: {
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
+      REDIS_URL: process.env.REDIS_URL?.replace(/\/0$/, '/1') ?? '',
+      WEB_ORIGIN: 'http://localhost:5174',
+      ALLOWED_PRIVATE_HOSTS: '',
+    },
   },
 });

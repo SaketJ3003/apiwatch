@@ -46,4 +46,13 @@ export type CreateMonitorInput = z.infer<typeof createMonitorSchema>;
 export const updateMonitorSchema = z.object(fields).partial();
 export type UpdateMonitorInput = z.infer<typeof updateMonitorSchema>;
 
+/** "Test now" needs only the fields that affect the request. */
+export const testMonitorSchema = createMonitorSchema.pick({
+  url: true,
+  method: true,
+  expectedStatus: true,
+  timeoutMs: true,
+});
+export type TestMonitorInput = z.infer<typeof testMonitorSchema>;
+
 export const idSchema = z.uuid('This link is not valid');

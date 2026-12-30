@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from 'react';
 import type { MonitorInput } from '../lib/monitors';
+import { TestNow } from './TestNow';
 import { Card, ErrorText, Field } from './ui';
 
 export const newMonitor: MonitorInput = {
@@ -127,7 +128,10 @@ export function MonitorForm({ start, error, onSave, children }: Props) {
           </span>
         </label>
         <ErrorText error={error} />
-        <div className="flex flex-wrap gap-3">{children}</div>
+        <div className="flex flex-wrap gap-3">
+          {children}
+          <TestNow />
+        </div>
       </form>
     </Card>
   );

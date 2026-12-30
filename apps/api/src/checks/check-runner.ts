@@ -1,0 +1,32 @@
+import { Injectable } from '@nestjs/common';
+import { config } from '../config.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { runHttpCheck } from './http-check.js';
+
+// Runs one scheduled check from start to finish.
+@Injectable()
+export class CheckRunner {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async run(monitorId: string, scheduledFor: Date): Promise<void> {
+    const monitor = await this.prisma.monitor.findUnique({ where: { id: monitorId } });
+    if (!monitor || monitor.isPaused) return;
+
+    const checkedAt = new Date();
+    const outcome = await runHttpCheck(monitor, config.ALLOWED_PRIVATE_HOSTS);
+
+    await this.prisma.$transaction(async (tx) => {
+      // Lock the monitor, so two checks of the same API are saved one after the other.
+      // No row means that it was paused or deleted while we waited for the API.
+      const active = await tx.$queryRaw<unknown[]>`
+        SELECT 1 FROM monitors WHERE id = ${monitorId}::uuid AND NOT is_paused FOR UPDATE`;
+      if (active.length === 0) return;
+
+      // The database allows one result for each scheduled time. A repeated job saves nothing.
+      await tx.checkResult.createMany({
+        data: [{ monitorId, scheduledFor, checkedAt, ...outcome }],
+        skipDuplicates: true,
+      });
+    });
+  }
+}
