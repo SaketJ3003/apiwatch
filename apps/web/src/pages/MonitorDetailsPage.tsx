@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { IncidentList } from '../components/IncidentList';
 import { MonitorChartCard, ranges } from '../components/MonitorChartCard';
+import { ReleasesCard } from '../components/ReleasesCard';
 import { StatusCard } from '../components/StatusCard';
 import { Button, ButtonLink, Card, ErrorText, LoadError, Loading, PageTitle } from '../components/ui';
 import { percent } from '../lib/format';
@@ -82,6 +83,8 @@ export function MonitorDetailsPage() {
         {incidents?.length === 0 && <p className="px-3 pb-3 text-quiet sm:px-4">None so far.</p>}
         {incidents && <IncidentList incidents={incidents} showName={false} />}
       </section>
+
+      <ReleasesCard monitorId={id} releases={monitor.releases} canEdit={!user?.isDemo} />
     </>
   );
 }

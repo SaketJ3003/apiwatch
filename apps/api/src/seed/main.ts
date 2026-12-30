@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module.js';
 import { hashPassword } from '../auth/password.js';
 import { config } from '../config.js';
 import { DatabaseModule } from '../database/database.module.js';
@@ -9,12 +10,13 @@ import { CheckSchedule } from '../queue/check-schedule.js';
 import { QueueModule } from '../queue/queue.module.js';
 import { StatsModule } from '../stats/stats.module.js';
 import { StatsService } from '../stats/stats.service.js';
+import { addAiExample } from './ai-example.js';
 import { incidentStart, SAMPLE_DAYS, sampleIncidents, sampleMonitors, sampleResults } from './sample-data.js';
 
 // Creates the shared demo account with 7 days of sample data.
 // Running it again replaces the demo account and leaves every other account alone.
 
-@Module({ imports: [DatabaseModule, QueueModule, StatsModule] })
+@Module({ imports: [DatabaseModule, QueueModule, StatsModule, AiModule] })
 class SeedModule {}
 
 const DAY = 24 * 60 * 60_000;
@@ -29,6 +31,7 @@ const now = Date.now();
 // On a server we run this at every start, so there it must keep the demo account it already has.
 // The status page is created last, so finding it means that an earlier run finished.
 if (process.argv.includes('--if-missing') && (await prisma.statusPage.count({ where: { user: { isDemo: true } } })) > 0) {
+  await addAiExample(app);
   await app.close();
   process.exit();
 }
@@ -96,4 +99,5 @@ for (const sample of sampleMonitors) {
 await app.get(StatsService).saveHourlyStats(new Date(now - (SAMPLE_DAYS + 1) * DAY));
 await prisma.statusPage.create({ data: { userId: user.id, slug: 'demo', title: "Riya's shop" } });
 console.log(`Demo account ready: ${sampleMonitors.length} monitors with ${SAMPLE_DAYS} days of sample data`);
+await addAiExample(app);
 await app.close();
