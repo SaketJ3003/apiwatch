@@ -20,6 +20,7 @@ model User {
   isDemo       Boolean   @default(false) @map("is_demo")
   sessions     Session[]
   monitors     Monitor[]
+  statusPage   StatusPage?
 
   @@map("users")
 }
@@ -190,4 +191,17 @@ model Alert {
   @@unique([incidentId, type])
   @@index([status, createdAt])
   @@map("alerts")
+}
+
+/// Each user can have one public page.
+model StatusPage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId    String   @unique @map("user_id") @db.Uuid
+  /// The last part of the page's address.
+  slug      String   @unique
+  title     String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("status_pages")
 }

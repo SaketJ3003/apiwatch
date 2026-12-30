@@ -5,13 +5,14 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run services:up && npm run build -w apps/api && concurrently --kill-others --names api,worker,web,demo \"npm run dev -w apps/api\" \"npm run dev:worker -w apps/api\" \"npm run dev -w apps/web\" \"npm run dev -w apps/demo-api\"",
+    "dev": "npm run services:up && npm run migrate -w apps/api && npm run build -w apps/api && concurrently --kill-others --names api,worker,web,demo \"npm run dev -w apps/api\" \"npm run dev:worker -w apps/api\" \"npm run dev -w apps/web\" \"npm run dev -w apps/demo-api\"",
     "services:up": "docker compose up --detach --wait",
     "services:down": "docker compose down",
     "build": "npm run build --workspaces",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
-    "seed": "npm run build -w apps/api && npm run seed -w apps/api"
+    "seed": "npm run migrate -w apps/api && npm run build -w apps/api && npm run seed -w apps/api",
+    "test:e2e": "npm run test:e2e -w apps/web"
   },
   "engines": {
     "node": ">=24"
