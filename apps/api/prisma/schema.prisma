@@ -3,6 +3,7 @@ generator client {
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {
@@ -63,7 +64,11 @@ model Monitor {
   isPaused        Boolean      @default(false) @map("is_paused")
   isPublic        Boolean      @default(false) @map("is_public")
   user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The usual response time. The worker updates it after each check. Empty while it is still learning.
+  normalMs        Int?         @map("normal_ms")
   results         CheckResult[]
+  hourlyStats     HourlyStat[]
+  incidents       Incident[]
 
   @@index([userId])
   @@map("monitors")
@@ -94,4 +99,65 @@ model CheckResult {
   @@unique([monitorId, scheduledFor])
   @@index([monitorId, checkedAt(sort: Desc)])
   @@map("check_results")
+}
+
+model HourlyStat {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  monitorId   String   @map("monitor_id") @db.Uuid
+  hour        DateTime @db.Timestamptz(3)
+  totalChecks Int      @map("total_checks")
+  okChecks    Int      @map("ok_checks")
+  medianMs    Int?     @map("median_ms")
+  p95Ms       Int?     @map("p95_ms")
+  monitor     Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@unique([monitorId, hour])
+  @@map("hourly_stats")
+}
+
+enum IncidentType {
+  DOWN
+  SLOW
+}
+
+model Incident {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  monitorId  String          @map("monitor_id") @db.Uuid
+  type       IncidentType
+  startedAt  DateTime        @map("started_at") @db.Timestamptz(3)
+  resolvedAt DateTime?       @map("resolved_at") @db.Timestamptz(3)
+  normalMs   Int?            @map("normal_ms")
+  peakMs     Int?            @map("peak_ms")
+  monitor    Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  events     IncidentEvent[]
+
+  /// Only one open incident of each type for a monitor.
+  @@unique([monitorId, type], where: raw("resolved_at IS NULL"), map: "one_open_incident_per_type")
+  @@index([monitorId, startedAt(sort: Desc)])
+  @@map("incidents")
+}
+
+enum EventKind {
+  STARTED
+  CONFIRMED
+  WENT_DOWN
+  RECOVERED
+  PAUSED
+  EMAIL_SENT
+  NOTE
+}
+
+model IncidentEvent {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  incidentId String    @map("incident_id") @db.Uuid
+  kind       EventKind
+  message    String
+  happenedAt DateTime  @map("happened_at") @db.Timestamptz(3)
+  incident   Incident  @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, happenedAt])
+  @@map("incident_events")
 }

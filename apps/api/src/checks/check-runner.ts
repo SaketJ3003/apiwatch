@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { config } from '../config.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { IncidentRecorder } from '../incidents/incident-recorder.js';
 import { runHttpCheck } from './http-check.js';
 
 // Runs one scheduled check from start to finish.
 @Injectable()
 export class CheckRunner {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly incidents: IncidentRecorder,
+  ) {}
 
   async run(monitorId: string, scheduledFor: Date): Promise<void> {
     const monitor = await this.prisma.monitor.findUnique({ where: { id: monitorId } });
@@ -23,10 +27,14 @@ export class CheckRunner {
       if (active.length === 0) return;
 
       // The database allows one result for each scheduled time. A repeated job saves nothing.
-      await tx.checkResult.createMany({
+      const saved = await tx.checkResult.createMany({
         data: [{ monitorId, scheduledFor, checkedAt, ...outcome }],
         skipDuplicates: true,
       });
+      if (saved.count === 0) return;
+
+      // Same transaction: either the result and its incident changes are all saved, or none are.
+      await this.incidents.update(tx, monitorId);
     });
   }
 }

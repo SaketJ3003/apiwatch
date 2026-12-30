@@ -7,10 +7,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { config } from '../config.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { IncidentRecorder } from '../incidents/incident-recorder.js';
 import { CheckSchedule } from '../queue/check-schedule.js';
 import { QueueModule } from '../queue/queue.module.js';
 import { CheckRunner } from './check-runner.js';
 import { CheckWorker, readJobId } from './check-worker.js';
+
+// This file starts real workers and repairs schedules, so it needs a queue that no other test file uses.
+vi.hoisted(() => {
+  process.env.REDIS_URL = process.env.REDIS_URL?.replace(/\/1$/, '/2');
+});
 
 describe('scheduled checks', () => {
   let app: INestApplicationContext;
@@ -28,7 +34,8 @@ describe('scheduled checks', () => {
     url = `http://${host}/`;
     config.ALLOWED_PRIVATE_HOSTS.push(host);
 
-    app = await Test.createTestingModule({ imports: [DatabaseModule, QueueModule], providers: [CheckRunner] }).compile();
+    app = await Test.createTestingModule({ imports: [DatabaseModule, QueueModule], providers: [CheckRunner, IncidentRecorder] }).compile();
+    await app.get(CheckSchedule).queue.obliterate({ force: true });
   });
   afterAll(async () => {
     await app.close();
@@ -68,19 +75,20 @@ describe('scheduled checks', () => {
     await schedule.update({ ...paused, isPaused: false });
     await schedule.update({ id: deletedId, intervalSeconds: 60, isPaused: false });
 
-    await schedule.repair(() => prisma().monitor.findMany());
+    const loadMonitors = async () => [missing, wrong, paused];
+    await schedule.repair(loadMonitors);
 
     const every = async (id: string) => (await schedule.queue.getJobScheduler(id))?.every;
     expect(await every(missing.id)).toBe(60_000);
     expect(await every(wrong.id)).toBe(60_000);
     expect(await every(paused.id)).toBeUndefined();
     expect(await every(deletedId)).toBeUndefined();
-    expect(await schedule.repair(() => prisma().monitor.findMany())).toBe(0);
+    expect(await schedule.repair(loadMonitors)).toBe(0);
   });
 
   it('keeps checking after the worker restarts, with no duplicates', async () => {
     const monitor = await addMonitor({ intervalSeconds: 1 });
-    // This worker sees only our monitor, so other tests' monitors are left alone.
+    // This worker sees only our monitor, so it does not call the addresses that other tests made up.
     const oneMonitor = { monitor: { findMany: async () => [monitor] } } as unknown as PrismaService;
     const startWorker = async () => {
       const worker = new CheckWorker(oneMonitor, app.get(CheckSchedule), app.get(CheckRunner));
