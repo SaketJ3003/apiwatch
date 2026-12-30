@@ -6,6 +6,9 @@ if (existsSync('../../.env')) process.loadEnvFile('../../.env');
 export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts'],
+    // Password hashing is slow on purpose, and slower still on a busy computer.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
     globalSetup: 'test/global-setup.ts',
     // Tests use their own database, so they never touch your data.
     env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '', WEB_ORIGIN: 'http://localhost:5174' },

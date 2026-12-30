@@ -6,9 +6,10 @@ import { AuthModule } from './auth/auth.module.js';
 import { OriginGuard } from './common/origin.guard.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { MonitorsModule } from './monitors/monitors.module.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }])],
+  imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]), DatabaseModule, AuthModule, MonitorsModule],
   controllers: [HealthController],
   // Guards run in this order before every route: rate limit, origin, login.
   providers: [
