@@ -132,6 +132,7 @@ model Incident {
   peakMs     Int?            @map("peak_ms")
   monitor    Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
   events     IncidentEvent[]
+  alerts     Alert[]
 
   /// Only one open incident of each type for a monitor.
   @@unique([monitorId, type], where: raw("resolved_at IS NULL"), map: "one_open_incident_per_type")
@@ -160,4 +161,33 @@ model IncidentEvent {
 
   @@index([incidentId, happenedAt])
   @@map("incident_events")
+}
+
+enum AlertType {
+  DOWN
+  SLOW
+  RECOVERED
+}
+
+enum AlertStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Alert {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  incidentId String      @map("incident_id") @db.Uuid
+  type       AlertType
+  recipient  String
+  status     AlertStatus @default(PENDING)
+  attempts   Int         @default(0)
+  sentAt     DateTime?   @map("sent_at") @db.Timestamptz(3)
+  incident   Incident    @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  /// One email of each type for an incident.
+  @@unique([incidentId, type])
+  @@index([status, createdAt])
+  @@map("alerts")
 }

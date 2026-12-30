@@ -16,6 +16,8 @@ export default defineConfig({
       REDIS_URL: process.env.REDIS_URL?.replace(/\/0$/, '/1') ?? '',
       WEB_ORIGIN: 'http://localhost:5174',
       ALLOWED_PRIVATE_HOSTS: '',
+      SMTP_URL: 'smtp://localhost:1',
+      MAIL_FROM: 'alerts@example.com',
     },
   },
 });
