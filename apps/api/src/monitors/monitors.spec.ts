@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addHistory, addMonitor, times } from '../../test/data.js';
 import { logInNewUser, startTestApp } from '../../test/test-app.js';
+import { PrismaService } from '../database/prisma.service.js';
 import { CheckSchedule } from '../queue/check-schedule.js';
 import { MAX_MONITORS } from './monitors.service.js';
 
@@ -93,6 +95,30 @@ describe('monitors', () => {
 
     await send('delete', `/monitors/${id}`);
     expect(await every(id)).toBeUndefined();
+  });
+
+  it('sums up each monitor for the dashboard', async () => {
+    const { user, send } = await logInNewUser(app);
+    const prisma = app.get(PrismaService);
+    const down = await addMonitor(prisma, { userId: user.id, name: 'Orders API' });
+    await addHistory(prisma, down, [...times(6, 200), 'x', 'x']);
+    const startedAt = new Date(Date.now() - 2 * 60_000 - 1000);
+    await prisma.incident.create({ data: { monitorId: down.id, type: 'DOWN', startedAt } });
+
+    const slow = await addMonitor(prisma, { userId: user.id });
+    await prisma.monitor.update({ where: { id: slow.id }, data: { state: 'SLOW', limitMs: 800 } });
+    await addHistory(prisma, slow, Array.from({ length: 20 }, (_, i) => 300 + i * 10));
+
+    await addMonitor(prisma, { userId: user.id, name: 'New API' });
+
+    const { body } = await send('get', '/monitors');
+    expect(body).toMatchObject([
+      { latestMs: 200, uptime24h: 75, failed24h: 2, failedChecks: 2, lastError: 'TIMEOUT', forecastMinutes: null },
+      { latestMs: 490, uptime24h: 100, downSince: null, failedChecks: 0, forecastMinutes: 31 },
+      { latestMs: null, uptime24h: null, lastCheckAt: null, trend: [] },
+    ]);
+    expect(new Date(body[0].downSince)).toEqual(startedAt);
+    expect(body[0].trend.at(-1)).toBeNull();
   });
 
   it(`allows ${MAX_MONITORS} monitors, even when many requests arrive at once`, async () => {

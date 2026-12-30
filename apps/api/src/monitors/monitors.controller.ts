@@ -14,29 +14,30 @@ import {
   updateMonitorSchema,
 } from './monitors.schemas.js';
 import { StatsService } from '../stats/stats.service.js';
+import { MonitorSummary } from './monitor-summary.js';
 import { MonitorsService } from './monitors.service.js';
-
-const toView = (monitor: Monitor) => ({
-  ...monitor,
-  userId: undefined, // left out of the JSON
-  state: monitor.isPaused ? 'PAUSED' : monitor.state,
-});
 
 @Controller('monitors')
 export class MonitorsController {
   constructor(
     private readonly monitors: MonitorsService,
     private readonly stats: StatsService,
+    private readonly summary: MonitorSummary,
   ) {}
+
+  private async toView(monitor: Monitor) {
+    const [view] = await this.summary.addTo([monitor]);
+    return view;
+  }
 
   @Get()
   async list(@CurrentUser() user: User) {
-    return (await this.monitors.list(user.id)).map(toView);
+    return this.summary.addTo(await this.monitors.list(user.id));
   }
 
   @Post()
   async create(@CurrentUser() user: User, @Body({ schema: createMonitorSchema }) input: CreateMonitorInput) {
-    return toView(await this.monitors.create(user.id, input));
+    return this.toView(await this.monitors.create(user.id, input));
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -49,18 +50,18 @@ export class MonitorsController {
   @HttpCode(200)
   @Post(':id/pause')
   async pause(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
-    return toView(await this.monitors.setPaused(user.id, id, true));
+    return this.toView(await this.monitors.setPaused(user.id, id, true));
   }
 
   @HttpCode(200)
   @Post(':id/resume')
   async resume(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
-    return toView(await this.monitors.setPaused(user.id, id, false));
+    return this.toView(await this.monitors.setPaused(user.id, id, false));
   }
 
   @Get(':id')
   async get(@CurrentUser() user: User, @Param('id', { schema: idSchema }) id: string) {
-    return toView(await this.monitors.get(user.id, id));
+    return this.toView(await this.monitors.get(user.id, id));
   }
 
   @Get(':id/results')
@@ -85,7 +86,7 @@ export class MonitorsController {
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: updateMonitorSchema }) input: UpdateMonitorInput,
   ) {
-    return toView(await this.monitors.update(user.id, id, input));
+    return this.toView(await this.monitors.update(user.id, id, input));
   }
 
   @HttpCode(204)
