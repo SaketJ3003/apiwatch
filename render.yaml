@@ -24,8 +24,9 @@ services:
           property: connectionString
       - key: SMTP_URL
         sync: false
+      # The sender must be verified with the email provider. It is a personal address, so it stays out of this file.
       - key: MAIL_FROM
-        value: APIWatch <onboarding@resend.dev>
+        sync: false
       # Optional. A free key from console.groq.com turns on the AI-suggested cause.
       - key: GROQ_API_KEY
         sync: false
